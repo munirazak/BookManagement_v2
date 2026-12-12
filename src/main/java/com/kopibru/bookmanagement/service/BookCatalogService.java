@@ -39,6 +39,18 @@ public class BookCatalogService {
         return books;
     }
 
+    @Transactional(readOnly = true)
+    public BookDto getBook(String bookId) {
+        String id = bookId == null ? "" : bookId.trim();
+        log.info("Viewing book id={}", id);
+        BookCopy copy = bookCopyRepository.findByIdWithDetail(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Book copy with id '" + id + "' not found"));
+        BookDto book = toDto(copy, copy.getBookDetail(), true);
+        log.info("Viewed book id={} isbn={} status={}", book.getId(), book.getIsbn(), book.getStatus());
+        return book;
+    }
+
     @Transactional
     public BookDto borrow(String bookId, BorrowRequest request) {
         log.info("Borrowing bookId={} libraryId={}", bookId, request.getLibraryId());

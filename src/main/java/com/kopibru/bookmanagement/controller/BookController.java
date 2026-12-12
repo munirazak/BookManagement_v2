@@ -65,6 +65,18 @@ public class BookController {
         return ResponseEntity.ok(books);
     }
 
+    /**
+     * View one copy plus its catalog detail. Internal only: callers must send
+     * {@code X-Internal-Api-Key}. Public clients use IndexShelf.
+     */
+    @GetMapping("/{bookId}")
+    public ResponseEntity<BookDto> getBook(@PathVariable String bookId) {
+        log.info("GET /api/books/{}", bookId);
+        BookDto book = bookCatalogService.getBook(bookId);
+        log.info("Viewed book id={} isbn={} status={}", book.getId(), book.getIsbn(), book.getStatus());
+        return ResponseEntity.ok(book);
+    }
+
     @PostMapping("/{bookId}/borrow")
     public ResponseEntity<BookDto> borrowBook(
             @PathVariable String bookId,
