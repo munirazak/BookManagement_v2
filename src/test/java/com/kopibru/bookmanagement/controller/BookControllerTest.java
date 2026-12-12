@@ -4,6 +4,7 @@ import com.kopibru.bookmanagement.dto.BookDto;
 import com.kopibru.bookmanagement.dto.BookImportResult;
 import com.kopibru.bookmanagement.dto.BorrowRequest;
 import com.kopibru.bookmanagement.exception.GlobalExceptionHandler;
+import com.kopibru.bookmanagement.exception.ResourceNotFoundException;
 import com.kopibru.bookmanagement.model.BookStatus;
 import com.kopibru.bookmanagement.service.BookCatalogService;
 import com.kopibru.bookmanagement.service.BookRegistrationService;
@@ -68,6 +69,31 @@ class BookControllerTest {
         mockMvc.perform(get("/api/books").param("status", "available"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("AVAILABLE"));
+    }
+
+    @Test
+    void getBook_returnsCopyAndDetail() throws Exception {
+        when(bookCatalogService.getBook("BOOK-001")).thenReturn(
+                new BookDto("BOOK-001", "978-1", "Title", "Author", BookStatus.BORROWED, "LIB-001"));
+
+        mockMvc.perform(get("/api/books/BOOK-001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("BOOK-001"))
+                .andExpect(jsonPath("$.isbn").value("978-1"))
+                .andExpect(jsonPath("$.title").value("Title"))
+                .andExpect(jsonPath("$.author").value("Author"))
+                .andExpect(jsonPath("$.status").value("BORROWED"))
+                .andExpect(jsonPath("$.libraryId").value("LIB-001"));
+    }
+
+    @Test
+    void getBook_returnsNotFound() throws Exception {
+        when(bookCatalogService.getBook("BOOK-404"))
+                .thenThrow(new ResourceNotFoundException("Book copy with id 'BOOK-404' not found"));
+
+        mockMvc.perform(get("/api/books/BOOK-404"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Book copy with id 'BOOK-404' not found"));
     }
 
     @Test

@@ -23,6 +23,9 @@ public interface BookCopyRepository extends JpaRepository<BookCopy, String> {
     @Query("SELECT c FROM BookCopy c JOIN FETCH c.bookDetail WHERE c.status = :status")
     List<BookCopy> findAllWithDetailByStatus(@Param("status") BookStatus status);
 
+    @Query("SELECT c FROM BookCopy c JOIN FETCH c.bookDetail WHERE c.id = :id")
+    Optional<BookCopy> findByIdWithDetail(@Param("id") String id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
     @Query("SELECT c FROM BookCopy c JOIN FETCH c.bookDetail WHERE c.id = :id")

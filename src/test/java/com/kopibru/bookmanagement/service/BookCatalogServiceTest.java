@@ -46,6 +46,32 @@ class BookCatalogServiceTest {
     }
 
     @Test
+    void getBook_returnsCopyAndDetail() {
+        BookDetail detail = new BookDetail("978-1", "Title", "Author");
+        BookCopy copy = new BookCopy("BOOK-001", detail, BookStatus.BORROWED);
+        copy.setLibraryId("LIB-001");
+        when(bookCopyRepository.findByIdWithDetail("BOOK-001")).thenReturn(Optional.of(copy));
+
+        BookDto result = bookCatalogService.getBook("BOOK-001");
+
+        assertThat(result.getId()).isEqualTo("BOOK-001");
+        assertThat(result.getIsbn()).isEqualTo("978-1");
+        assertThat(result.getTitle()).isEqualTo("Title");
+        assertThat(result.getAuthor()).isEqualTo("Author");
+        assertThat(result.getStatus()).isEqualTo(BookStatus.BORROWED);
+        assertThat(result.getLibraryId()).isEqualTo("LIB-001");
+    }
+
+    @Test
+    void getBook_throwsWhenMissing() {
+        when(bookCopyRepository.findByIdWithDetail("BOOK-404")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> bookCatalogService.getBook("BOOK-404"))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("BOOK-404");
+    }
+
+    @Test
     void getBooks_throwsForInvalidStatus() {
         assertThatThrownBy(() -> bookCatalogService.getBooks("missing", false))
                 .isInstanceOf(InvalidBookStatusException.class);
