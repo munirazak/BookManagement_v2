@@ -2,14 +2,17 @@ package com.kopibru.bookmanagement.service;
 
 import com.kopibru.bookmanagement.dto.BookDto;
 import com.kopibru.bookmanagement.dto.BorrowRequest;
+import com.kopibru.bookmanagement.dto.UpdateBookRequest;
 import com.kopibru.bookmanagement.exception.BookNotAvailableException;
 import com.kopibru.bookmanagement.exception.BookReturnException;
+import com.kopibru.bookmanagement.exception.DuplicateBookException;
 import com.kopibru.bookmanagement.exception.InvalidBookStatusException;
 import com.kopibru.bookmanagement.exception.ResourceNotFoundException;
 import com.kopibru.bookmanagement.model.BookCopy;
 import com.kopibru.bookmanagement.model.BookDetail;
 import com.kopibru.bookmanagement.model.BookStatus;
 import com.kopibru.bookmanagement.repository.BookCopyRepository;
+import com.kopibru.bookmanagement.repository.BookDetailRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,6 +24,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,6 +33,9 @@ class BookCatalogServiceTest {
 
     @Mock
     private BookCopyRepository bookCopyRepository;
+
+    @Mock
+    private BookDetailRepository bookDetailRepository;
 
     @InjectMocks
     private BookCatalogService bookCatalogService;
@@ -60,6 +68,76 @@ class BookCatalogServiceTest {
         assertThat(result.getAuthor()).isEqualTo("Author");
         assertThat(result.getStatus()).isEqualTo(BookStatus.BORROWED);
         assertThat(result.getLibraryId()).isEqualTo("LIB-001");
+    }
+
+    @Test
+    void updateBook_updatesTitleAndAuthorForSameIsbn() {
+        BookDetail detail = new BookDetail("978-1", "Old Title", "Old Author");
+        BookCopy copy = new BookCopy("BOOK-001", detail, BookStatus.AVAILABLE);
+        when(bookCopyRepository.findByIdWithDetailForUpdate("BOOK-001")).thenReturn(Optional.of(copy));
+
+        BookDto result = bookCatalogService.updateBook(
+                "BOOK-001", new UpdateBookRequest("978-1", "New Title", "New Author"));
+
+        assertThat(result.getTitle()).isEqualTo("New Title");
+        assertThat(result.getAuthor()).isEqualTo("New Author");
+        assertThat(result.getIsbn()).isEqualTo("978-1");
+        assertThat(detail.getTitle()).isEqualTo("New Title");
+        verify(bookDetailRepository).save(detail);
+        verify(bookCopyRepository, never()).save(copy);
+    }
+
+    @Test
+    void updateBook_updatesOnlyTitle() {
+        BookDetail detail = new BookDetail("978-1", "Old Title", "Author");
+        BookCopy copy = new BookCopy("BOOK-001", detail, BookStatus.AVAILABLE);
+        when(bookCopyRepository.findByIdWithDetailForUpdate("BOOK-001")).thenReturn(Optional.of(copy));
+        UpdateBookRequest request = new UpdateBookRequest();
+        request.setTitle("New Title");
+
+        BookDto result = bookCatalogService.updateBook("BOOK-001", request);
+
+        assertThat(result.getIsbn()).isEqualTo("978-1");
+        assertThat(result.getTitle()).isEqualTo("New Title");
+        assertThat(result.getAuthor()).isEqualTo("Author");
+    }
+
+    @Test
+    void updateBook_rejectsWhenNoFieldsProvided() {
+        assertThatThrownBy(() -> bookCatalogService.updateBook("BOOK-001", new UpdateBookRequest()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("At least one");
+    }
+
+    @Test
+    void updateBook_movesCopyWhenIsbnChanges() {
+        BookDetail current = new BookDetail("978-1", "Title", "Author");
+        BookCopy copy = new BookCopy("BOOK-001", current, BookStatus.AVAILABLE);
+        when(bookCopyRepository.findByIdWithDetailForUpdate("BOOK-001")).thenReturn(Optional.of(copy));
+        when(bookDetailRepository.findById("978-2")).thenReturn(Optional.empty());
+        when(bookDetailRepository.save(org.mockito.ArgumentMatchers.any(BookDetail.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(bookCopyRepository.countByBookDetail_Isbn("978-1")).thenReturn(0L);
+
+        BookDto result = bookCatalogService.updateBook(
+                "BOOK-001", new UpdateBookRequest("978-2", "Title", "Author"));
+
+        assertThat(result.getIsbn()).isEqualTo("978-2");
+        verify(bookCopyRepository).save(copy);
+        verify(bookDetailRepository).delete(current);
+    }
+
+    @Test
+    void updateBook_rejectsIsbnOwnedByDifferentTitle() {
+        BookDetail current = new BookDetail("978-1", "Title", "Author");
+        BookDetail other = new BookDetail("978-2", "Other", "Someone");
+        BookCopy copy = new BookCopy("BOOK-001", current, BookStatus.AVAILABLE);
+        when(bookCopyRepository.findByIdWithDetailForUpdate("BOOK-001")).thenReturn(Optional.of(copy));
+        when(bookDetailRepository.findById("978-2")).thenReturn(Optional.of(other));
+
+        assertThatThrownBy(() -> bookCatalogService.updateBook(
+                "BOOK-001", new UpdateBookRequest("978-2", "Title", "Author")))
+                .isInstanceOf(DuplicateBookException.class);
     }
 
     @Test
