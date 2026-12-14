@@ -3,6 +3,7 @@ package com.kopibru.bookmanagement.controller;
 import com.kopibru.bookmanagement.dto.BookDto;
 import com.kopibru.bookmanagement.dto.BookImportResult;
 import com.kopibru.bookmanagement.dto.BorrowRequest;
+import com.kopibru.bookmanagement.dto.UpdateBookRequest;
 import com.kopibru.bookmanagement.service.BookCatalogService;
 import com.kopibru.bookmanagement.service.BookRegistrationService;
 import jakarta.validation.Valid;
@@ -14,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -75,6 +77,20 @@ public class BookController {
         BookDto book = bookCatalogService.getBook(bookId);
         log.info("Viewed book id={} isbn={} status={}", book.getId(), book.getIsbn(), book.getStatus());
         return ResponseEntity.ok(book);
+    }
+
+    /**
+     * Update isbn, title, and author for one copy. Internal only: callers must send
+     * {@code X-Internal-Api-Key}. Public clients use IndexShelf, which requires SUPER_ADMIN.
+     */
+    @PutMapping("/{bookId}")
+    public ResponseEntity<BookDto> updateBook(
+            @PathVariable String bookId,
+            @Valid @RequestBody UpdateBookRequest request) {
+        log.info("PUT /api/books/{} isbn={}", bookId, request.getIsbn());
+        BookDto updated = bookCatalogService.updateBook(bookId, request);
+        log.info("Updated book id={} isbn={}", updated.getId(), updated.getIsbn());
+        return ResponseEntity.ok(updated);
     }
 
     @PostMapping("/{bookId}/borrow")

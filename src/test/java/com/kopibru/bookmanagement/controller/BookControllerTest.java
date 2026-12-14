@@ -3,6 +3,7 @@ package com.kopibru.bookmanagement.controller;
 import com.kopibru.bookmanagement.dto.BookDto;
 import com.kopibru.bookmanagement.dto.BookImportResult;
 import com.kopibru.bookmanagement.dto.BorrowRequest;
+import com.kopibru.bookmanagement.dto.UpdateBookRequest;
 import com.kopibru.bookmanagement.exception.GlobalExceptionHandler;
 import com.kopibru.bookmanagement.exception.ResourceNotFoundException;
 import com.kopibru.bookmanagement.model.BookStatus;
@@ -27,6 +28,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -94,6 +96,21 @@ class BookControllerTest {
         mockMvc.perform(get("/api/books/BOOK-404"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("Book copy with id 'BOOK-404' not found"));
+    }
+
+    @Test
+    void updateBook_returnsUpdatedDetail() throws Exception {
+        when(bookCatalogService.updateBook(eq("BOOK-001"), any(UpdateBookRequest.class))).thenReturn(
+                new BookDto("BOOK-001", "978-2", "New Title", "New Author", BookStatus.AVAILABLE, null));
+
+        mockMvc.perform(put("/api/books/BOOK-001")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new UpdateBookRequest("978-2", "New Title", "New Author"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isbn").value("978-2"))
+                .andExpect(jsonPath("$.title").value("New Title"))
+                .andExpect(jsonPath("$.author").value("New Author"));
     }
 
     @Test

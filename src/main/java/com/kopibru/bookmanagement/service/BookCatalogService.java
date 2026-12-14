@@ -2,14 +2,17 @@ package com.kopibru.bookmanagement.service;
 
 import com.kopibru.bookmanagement.dto.BookDto;
 import com.kopibru.bookmanagement.dto.BorrowRequest;
+import com.kopibru.bookmanagement.dto.UpdateBookRequest;
 import com.kopibru.bookmanagement.exception.BookNotAvailableException;
 import com.kopibru.bookmanagement.exception.BookReturnException;
+import com.kopibru.bookmanagement.exception.DuplicateBookException;
 import com.kopibru.bookmanagement.exception.InvalidBookStatusException;
 import com.kopibru.bookmanagement.exception.ResourceNotFoundException;
 import com.kopibru.bookmanagement.model.BookCopy;
 import com.kopibru.bookmanagement.model.BookDetail;
 import com.kopibru.bookmanagement.model.BookStatus;
 import com.kopibru.bookmanagement.repository.BookCopyRepository;
+import com.kopibru.bookmanagement.repository.BookDetailRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -24,9 +27,13 @@ public class BookCatalogService {
     private static final Logger log = LoggerFactory.getLogger(BookCatalogService.class);
 
     private final BookCopyRepository bookCopyRepository;
+    private final BookDetailRepository bookDetailRepository;
 
-    public BookCatalogService(BookCopyRepository bookCopyRepository) {
+    public BookCatalogService(
+            BookCopyRepository bookCopyRepository,
+            BookDetailRepository bookDetailRepository) {
         this.bookCopyRepository = bookCopyRepository;
+        this.bookDetailRepository = bookDetailRepository;
     }
 
     public List<BookDto> getBooks(String statusFilter, boolean includeLibraryId) {
@@ -49,6 +56,50 @@ public class BookCatalogService {
         BookDto book = toDto(copy, copy.getBookDetail(), true);
         log.info("Viewed book id={} isbn={} status={}", book.getId(), book.getIsbn(), book.getStatus());
         return book;
+    }
+
+    @Transactional
+    public BookDto updateBook(String bookId, UpdateBookRequest request) {
+        String id = bookId == null ? "" : bookId.trim();
+        if (!request.hasAnyValue()) {
+            throw new IllegalArgumentException("At least one of isbn, title, or author is required");
+        }
+        log.info("Updating book id={}", id);
+
+        BookCopy copy = bookCopyRepository.findByIdWithDetailForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Book copy with id '" + id + "' not found"));
+        BookDetail currentDetail = copy.getBookDetail();
+        String isbn = request.suppliedIsbn() != null ? request.suppliedIsbn() : currentDetail.getIsbn();
+        String title = request.suppliedTitle() != null ? request.suppliedTitle() : currentDetail.getTitle();
+        String author = request.suppliedAuthor() != null ? request.suppliedAuthor() : currentDetail.getAuthor();
+
+        if (currentDetail.getIsbn().equals(isbn)) {
+            currentDetail.setTitle(title);
+            currentDetail.setAuthor(author);
+            bookDetailRepository.save(currentDetail);
+        } else {
+            BookDetail target = bookDetailRepository.findById(isbn)
+                    .map(existing -> reuseOrReject(existing, title, author))
+                    .orElseGet(() -> bookDetailRepository.save(new BookDetail(isbn, title, author)));
+            copy.setBookDetail(target);
+            bookCopyRepository.save(copy);
+            if (bookCopyRepository.countByBookDetail_Isbn(currentDetail.getIsbn()) == 0) {
+                bookDetailRepository.delete(currentDetail);
+            }
+        }
+
+        BookDto updated = toDto(copy, copy.getBookDetail(), true);
+        log.info("Updated book id={} isbn={}", updated.getId(), updated.getIsbn());
+        return updated;
+    }
+
+    private BookDetail reuseOrReject(BookDetail existing, String title, String author) {
+        if (!existing.getTitle().equals(title) || !existing.getAuthor().equals(author)) {
+            throw new DuplicateBookException(
+                    "ISBN '" + existing.getIsbn() + "' already exists with a different title or author");
+        }
+        return existing;
     }
 
     @Transactional
