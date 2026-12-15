@@ -94,6 +94,24 @@ public class BookCatalogService {
         return updated;
     }
 
+    /**
+     * Deletes one copy. If no other copy still uses that ISBN, the catalog row is removed too.
+     */
+    @Transactional
+    public void deleteBook(String bookId) {
+        String id = bookId == null ? "" : bookId.trim();
+        log.info("Deleting book id={}", id);
+        BookCopy copy = bookCopyRepository.findByIdWithDetailForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Book copy with id '" + id + "' not found"));
+        BookDetail detail = copy.getBookDetail();
+        bookCopyRepository.delete(copy);
+        if (bookCopyRepository.countByBookDetail_Isbn(detail.getIsbn()) == 0) {
+            bookDetailRepository.delete(detail);
+        }
+        log.info("Deleted book id={} isbn={}", id, detail.getIsbn());
+    }
+
     private BookDetail reuseOrReject(BookDetail existing, String title, String author) {
         if (!existing.getTitle().equals(title) || !existing.getAuthor().equals(author)) {
             throw new DuplicateBookException(

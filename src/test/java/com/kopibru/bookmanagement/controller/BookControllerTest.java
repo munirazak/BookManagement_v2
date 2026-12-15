@@ -26,7 +26,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -111,6 +113,22 @@ class BookControllerTest {
                 .andExpect(jsonPath("$.isbn").value("978-2"))
                 .andExpect(jsonPath("$.title").value("New Title"))
                 .andExpect(jsonPath("$.author").value("New Author"));
+    }
+
+    @Test
+    void deleteBook_returnsNoContent() throws Exception {
+        mockMvc.perform(delete("/api/books/BOOK-001"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deleteBook_returnsNotFound() throws Exception {
+        doThrow(new ResourceNotFoundException("Book copy with id 'BOOK-404' not found"))
+                .when(bookCatalogService).deleteBook("BOOK-404");
+
+        mockMvc.perform(delete("/api/books/BOOK-404"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Book copy with id 'BOOK-404' not found"));
     }
 
     @Test
