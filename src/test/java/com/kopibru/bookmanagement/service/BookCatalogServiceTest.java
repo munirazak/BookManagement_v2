@@ -141,6 +141,42 @@ class BookCatalogServiceTest {
     }
 
     @Test
+    void deleteBook_removesCopyAndDetailWhenLastCopy() {
+        BookDetail detail = new BookDetail("978-1", "Title", "Author");
+        BookCopy copy = new BookCopy("BOOK-001", detail, BookStatus.AVAILABLE);
+        when(bookCopyRepository.findByIdWithDetailForUpdate("BOOK-001")).thenReturn(Optional.of(copy));
+        when(bookCopyRepository.countByBookDetail_Isbn("978-1")).thenReturn(0L);
+
+        bookCatalogService.deleteBook("BOOK-001");
+
+        verify(bookCopyRepository).delete(copy);
+        verify(bookDetailRepository).delete(detail);
+    }
+
+    @Test
+    void deleteBook_keepsDetailWhenOtherCopiesRemain() {
+        BookDetail detail = new BookDetail("978-1", "Title", "Author");
+        BookCopy copy = new BookCopy("BOOK-001", detail, BookStatus.AVAILABLE);
+        when(bookCopyRepository.findByIdWithDetailForUpdate("BOOK-001")).thenReturn(Optional.of(copy));
+        when(bookCopyRepository.countByBookDetail_Isbn("978-1")).thenReturn(1L);
+
+        bookCatalogService.deleteBook("BOOK-001");
+
+        verify(bookCopyRepository).delete(copy);
+        verify(bookDetailRepository, never()).delete(detail);
+    }
+
+    @Test
+    void deleteBook_throwsWhenMissing() {
+        when(bookCopyRepository.findByIdWithDetailForUpdate("BOOK-404")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> bookCatalogService.deleteBook("BOOK-404"))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("BOOK-404");
+        verify(bookCopyRepository, never()).delete(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void getBook_throwsWhenMissing() {
         when(bookCopyRepository.findByIdWithDetail("BOOK-404")).thenReturn(Optional.empty());
 

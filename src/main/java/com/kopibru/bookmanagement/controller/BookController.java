@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -91,6 +92,18 @@ public class BookController {
         BookDto updated = bookCatalogService.updateBook(bookId, request);
         log.info("Updated book id={} isbn={}", updated.getId(), updated.getIsbn());
         return ResponseEntity.ok(updated);
+    }
+
+    /**
+     * Delete one copy. Internal only: callers must send {@code X-Internal-Api-Key}.
+     * Public clients use IndexShelf, which requires SUPER_ADMIN.
+     */
+    @DeleteMapping("/{bookId}")
+    public ResponseEntity<Void> deleteBook(@PathVariable String bookId) {
+        log.info("DELETE /api/books/{}", bookId);
+        bookCatalogService.deleteBook(bookId);
+        log.info("Deleted book id={}", bookId);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{bookId}/borrow")
