@@ -1,4 +1,4 @@
--- Book catalog tables. Shares database with IndexShelf (borrowers live there).
+-- Book catalog tables. Shares database with UserManagement (users live there).
 
 CREATE TABLE IF NOT EXISTS book_detail (
     isbn   VARCHAR(20)  PRIMARY KEY,
